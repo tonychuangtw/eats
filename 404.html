@@ -11,7 +11,11 @@
 // 全小寫探測。兩者都對不上才顯示 404，不亂導。
 // ⚠️ PATHS 由 claude-shared 的 gen404.py 產生，新增頁面後重跑一次即可。
 (function () {
-  var BASE = "/eats";
+  var BASE = "/eats/";
+  // 同一份檔也掛在自有網域根目錄時（例 pokerhero.cc 跟 github.io/poker/ 同一份），路徑不是 BASE 開頭就改用根目錄
+  // （2026-12-04 Kurt poker#76：/ICM-Calculator.html 被導到 /poker/icm-calculator.html 救不回來）
+  if (BASE !== "/" && decodeURIComponent(location.pathname).indexOf(BASE) !== 0) BASE = "/";
+  document.addEventListener('DOMContentLoaded', function () { var a = document.getElementById('home404'); if (a) a.setAttribute('href', BASE); });
   var PATHS = ["index.html"];
   var p = decodeURIComponent(location.pathname);
   var rest = p.indexOf(BASE) === 0 ? p.slice(BASE.length) : p.replace(/^\//, '');
@@ -38,6 +42,6 @@ a{color:#7cc4ff}
 </style>
 </head>
 <body>
-<div><h1>404</h1><p>找不到這個頁面。<br><a href="/eats">回首頁</a></p></div>
+<div><h1>404</h1><p>找不到這個頁面。<br><a id="home404" href="/eats/">回首頁</a></p></div>
 </body>
 </html>

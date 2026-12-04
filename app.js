@@ -115,13 +115,14 @@ function render(keepPage) {
   $('#q').value !== st.q && ($('#q').value = st.q);
   $('#near').classList.toggle('on', st.sort === 'near' && !!here);
   let list = filtered();
+  let gone = false;
   if (st.id) {
     const one = ALL.find(it => it.id === st.id);
-    if (one) list = [one];
+    if (one) list = [one]; else gone = true;  // 分享連結的店已下架或改名：說清楚，下面列全部
   }
   current = sortList(list);
   const noGeo = st.sort === 'near' && here ? current.filter(it => !it.ll).length : 0;
-  $('#count').textContent = st.id ? '分享給你的這一間' : `共 ${current.length} 間` + (noGeo ? `（其中 ${noGeo} 間沒有座標，排在最後）` : '');
+  $('#count').textContent = gone ? `這個分享連結已失效（店可能已下架或改名），以下是全部 ${current.length} 間` : st.id ? '分享給你的這一間' : `共 ${current.length} 間` + (noGeo ? `（其中 ${noGeo} 間沒有座標，排在最後）` : '');
   $('#reset').hidden = !(st.q || st.c || st.city || st.cat || st.m || st.id || st.sort !== 'rec');
   $('#list').innerHTML = current.length ? current.slice(0, shown).map(card).join('') : '<p class="empty">沒有符合條件的餐廳，換個關鍵字或清除條件試試。</p>';
   $('#more').textContent = current.length > shown ? `還有 ${current.length - shown} 間，往下捲會繼續載入` : '';
