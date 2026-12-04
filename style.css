@@ -22,7 +22,7 @@ h1{margin:0;font-size:1.35rem;white-space:nowrap}
 .selrow select{flex:1;min-width:0;font-size:15px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
 .statusrow{font-size:.88rem;color:var(--mute)}
 .link{background:none;border:0;color:var(--red);cursor:pointer;font-size:.88rem;padding:0 4px;text-decoration:underline}
-main{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;padding:8px 16px 16px;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;padding:8px 16px 16px;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
 .card.hl{outline:3px solid var(--red)}
 .ph{position:relative;aspect-ratio:16/9;background:#eee8e3;overflow:hidden}
