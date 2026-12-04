@@ -48,3 +48,10 @@ main{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),
 @media (max-width:360px){h1{font-size:1.15rem}}
 /* iOS：整頁不捲、內容區內部捲（shared §27，避免工具列底下透出） */
 @supports (-webkit-touch-callout:none){html,body{height:100dvh;overflow:hidden}.scroller{height:100dvh;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}}
+
+/* 靜態說明區（AI 爬蟲、無 JS 也看得到） */
+.static{max-width:960px;margin:24px auto 0;padding:0 16px;color:#444;font-size:14px;line-height:1.7}
+.static h2{font-size:16px;margin:18px 0 6px;color:#222}
+.static ul{margin:0;padding-left:1.2em}
+.static ul.cc{display:flex;flex-wrap:wrap;gap:4px 16px;list-style:none;padding:0}
+.static a{color:#b3261e}
