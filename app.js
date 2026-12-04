@@ -1,0 +1,187 @@
+'use strict';
+// 餐廳口袋名單：純靜態，資料 data.json 由 RestaurantMemo/public_build.py 產生。
+const LEVELS = ['三星', '二星', '一星', '必比登', '入選'];
+const STAR_RANK = { '三星': 5, '二星': 4, '一星': 3, '必比登': 2, '入選': 1 };
+const COUNTRY_ORDER = ['台灣', '日本', '中國', '泰國', '香港', '澳門', '新加坡'];
+const PAGE = 48;
+const $ = s => document.querySelector(s);
+const st = { q: '', c: '', city: '', cat: '', m: '', sort: 'rec', id: '' };
+let ALL = [], here = null, shown = PAGE, current = [];
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const norm = s => String(s ?? '').toLowerCase().replace(/\s+/g, '');
+const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+
+function readUrl() {
+  // 網址參數不分大小寫（shared §16）
+  const p = new URLSearchParams(location.search);
+  const g = k => { for (const [kk, v] of p) if (kk.toLowerCase() === k) return v; return ''; };
+  Object.assign(st, { q: g('q'), c: g('c'), city: g('city'), cat: g('cat'), m: g('m'), sort: g('sort') || 'rec', id: g('id').toLowerCase() });
+}
+function writeUrl() {
+  const p = new URLSearchParams();
+  for (const k of ['q', 'c', 'city', 'cat', 'm', 'id']) if (st[k]) p.set(k, st[k]);
+  if (st.sort !== 'rec' && st.sort !== 'near') p.set('sort', st.sort);
+  history.replaceState(null, '', location.pathname + (p.toString() ? '?' + p : ''));
+}
+
+function km(a, b) {
+  const R = 6371, r = x => x * Math.PI / 180;
+  const dLat = r(b[0] - a[0]), dLon = r(b[1] - a[1]);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a[0])) * Math.cos(r(b[0])) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+const fmtKm = d => d < 1 ? `${Math.round(d * 1000)} 公尺` : d < 100 ? `${d.toFixed(1)} 公里` : `${Math.round(d)} 公里`;
+
+function filtered(skip) {
+  const q = norm(st.q);
+  return ALL.filter(it =>
+    (skip === 'c' || !st.c || it.country === st.c) &&
+    (skip === 'city' || !st.city || it.city === st.city) &&
+    (skip === 'cat' || !st.cat || it.cat === st.cat) &&
+    (skip === 'm' || !st.m || (st.m === '有星' ? STAR_RANK[it.michelin] >= 3 : st.m === '米其林' ? !!it.michelin : it.michelin === st.m)) &&
+    (!q || it._s.includes(q)));
+}
+
+function countBy(list, key) {
+  const m = new Map();
+  for (const it of list) if (it[key]) m.set(it[key], (m.get(it[key]) || 0) + 1);
+  return m;
+}
+
+function renderCountries() {
+  const cnt = countBy(filtered('c'), 'country');
+  const keys = [...cnt.keys()].sort((a, b) => (COUNTRY_ORDER.indexOf(a) + 1 || 99) - (COUNTRY_ORDER.indexOf(b) + 1 || 99) || cnt.get(b) - cnt.get(a));
+  const total = filtered('c').length;
+  $('#countries').innerHTML = [`<button class="chip${!st.c ? ' on' : ''}" data-c="">全部<small>${total}</small></button>`]
+    .concat(keys.map(k => `<button class="chip${st.c === k ? ' on' : ''}" data-c="${esc(k)}">${esc(k)}<small>${cnt.get(k)}</small></button>`)).join('');
+}
+function fillSelect(sel, key, cur) {
+  const cnt = countBy(filtered(key), key);
+  const keys = [...cnt.keys()].sort((a, b) => cnt.get(b) - cnt.get(a) || a.localeCompare(b, 'zh-Hant'));
+  if (cur && !cnt.has(cur)) keys.unshift(cur);
+  sel.innerHTML = `<option value="">全部</option>` + keys.map(k => `<option value="${esc(k)}"${k === cur ? ' selected' : ''}>${esc(k)}（${cnt.get(k) || 0}）</option>`).join('');
+}
+function renderMichelin() {
+  const base = filtered('m');
+  const cnt = countBy(base, 'michelin');
+  const stars = base.filter(it => STAR_RANK[it.michelin] >= 3).length;
+  const all = base.filter(it => it.michelin).length;
+  const opts = [['', '不限', null], ['米其林', '米其林全部', all], ['有星', '⭐ 有星', stars]].concat(LEVELS.map(l => [l, l, cnt.get(l) || 0]));
+  $('#michelin').innerHTML = opts.filter(([v, , n]) => n === null || n > 0 || st.m === v)
+    .map(([v, label, n]) => `<button class="chip${st.m === v ? ' on' : ''}" data-m="${esc(v)}">${esc(label)}${n === null ? '' : `<small>${n}</small>`}</button>`).join('');
+}
+
+function sortList(list) {
+  const byName = (a, b) => a.name.localeCompare(b.name, 'zh-Hant');
+  if (st.sort === 'near' && here) {
+    return list.map(it => ({ it, d: it.ll ? km(here, it.ll) : Infinity })).sort((a, b) => a.d - b.d).map(x => x.it);
+  }
+  if (st.sort === 'name') return [...list].sort(byName);
+  if (st.sort === 'star') return [...list].sort((a, b) => (STAR_RANK[b.michelin] || 0) - (STAR_RANK[a.michelin] || 0) || byName(a, b));
+  // 推薦：米其林等級 → 有照片 → 有介紹 → 原表順序
+  return [...list].sort((a, b) => (STAR_RANK[b.michelin] || 0) - (STAR_RANK[a.michelin] || 0) || (!!b.photo - !!a.photo) || (!!b.desc - !!a.desc) || a._i - b._i);
+}
+
+function badge(m) {
+  if (!m) return '';
+  const cls = m === '必比登' ? ' bib' : m === '入選' ? ' sel' : '';
+  const label = { '三星': '⭐⭐⭐ 米其林三星', '二星': '⭐⭐ 米其林二星', '一星': '⭐ 米其林一星', '必比登': '必比登推介', '入選': '米其林入選' }[m];
+  return `<span class="badge${cls}">${label}</span>`;
+}
+
+function card(it) {
+  const ph = it.photo
+    ? `<div class="ph"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${esc(it.photo)}" alt="${esc(it.name)} 照片" onerror="this.closest('.ph').classList.add('none');this.closest('.ph').innerHTML='🍽️'"><a class="src" href="${esc(it.photo_src)}" target="_blank" rel="noopener">照片：${esc(host(it.photo_src))}</a></div>`
+    : '';
+  const d = st.sort === 'near' && here && it.ll ? `<span class="dist">📍 ${fmtKm(km(here, it.ll))}</span>` : '';
+  const link = it.url && it.url !== it.michelin_url ? `<a href="${esc(it.url)}" target="_blank" rel="noopener">🔗 ${esc(host(it.url) || '介紹')}</a>` : '';
+  const mlink = it.michelin_url ? `<a href="${esc(it.michelin_url)}" target="_blank" rel="noopener">📕 米其林頁</a>` : '';
+  return `<article class="card${st.id === it.id ? ' hl' : ''}" id="r-${esc(it.id)}">${ph}<div class="body">
+<h2 class="name">${esc(it.name)}${badge(it.michelin)}</h2>
+<div class="meta"><span>${esc(it.country)}・${esc(it.city)}</span><span>${esc(it.cat)}</span>${it.price ? `<span>💰 ${esc(it.price)}</span>` : ''}${d}</div>
+${it.desc ? `<p class="desc">${esc(it.desc)}</p>` : ''}${it.info ? `<p class="info">🕘 ${esc(it.info)}</p>` : ''}
+<div class="acts"><a class="map" href="${esc(it.maps)}" target="_blank" rel="noopener">🗺️ Google 地圖</a>${link}${mlink}<button type="button" data-share="${esc(it.id)}">↗ 分享</button></div>
+</div></article>`;
+}
+
+function render(keepPage) {
+  if (!keepPage) shown = PAGE;
+  renderCountries();
+  fillSelect($('#city'), 'city', st.city);
+  fillSelect($('#cat'), 'cat', st.cat);
+  renderMichelin();
+  $('#sort').value = st.sort;
+  $('#q').value !== st.q && ($('#q').value = st.q);
+  $('#near').classList.toggle('on', st.sort === 'near' && !!here);
+  let list = filtered();
+  if (st.id) {
+    const one = ALL.find(it => it.id === st.id);
+    if (one) list = [one];
+  }
+  current = sortList(list);
+  const noGeo = st.sort === 'near' && here ? current.filter(it => !it.ll).length : 0;
+  $('#count').textContent = st.id ? '分享給你的這一間' : `共 ${current.length} 間` + (noGeo ? `（其中 ${noGeo} 間沒有座標，排在最後）` : '');
+  $('#reset').hidden = !(st.q || st.c || st.city || st.cat || st.m || st.id || st.sort !== 'rec');
+  $('#list').innerHTML = current.length ? current.slice(0, shown).map(card).join('') : '<p class="empty">沒有符合條件的餐廳，換個關鍵字或清除條件試試。</p>';
+  $('#more').textContent = current.length > shown ? `還有 ${current.length - shown} 間，往下捲會繼續載入` : '';
+  writeUrl();
+}
+
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 2200);
+}
+
+async function share(id) {
+  const it = ALL.find(x => x.id === id);
+  const url = `${location.origin}${location.pathname}?id=${id}`;
+  const text = `${it.name}（${it.city}）`;
+  if (navigator.share) { try { await navigator.share({ title: text, text, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(`${text} ${url}`); toast('連結已複製'); } catch { prompt('複製這個連結', url); }
+}
+
+function locate() {
+  if (!navigator.geolocation) { toast('這個瀏覽器不能取得位置'); return; }
+  toast('取得位置中…');
+  navigator.geolocation.getCurrentPosition(pos => {
+    here = [pos.coords.latitude, pos.coords.longitude];
+    st.sort = 'near'; st.id = ''; render(); toast('已依距離排序');
+  }, () => { toast('沒有取得位置（請允許定位）'); if (st.sort === 'near') { st.sort = 'rec'; render(); } }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
+}
+
+function bind() {
+  let tmr;
+  $('#q').addEventListener('input', e => { clearTimeout(tmr); tmr = setTimeout(() => { st.q = e.target.value.trim(); st.id = ''; render(); }, 180); });
+  $('#countries').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; st.c = b.dataset.c; st.city = ''; st.id = ''; render(); });
+  $('#michelin').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; st.m = b.dataset.m; st.id = ''; render(); });
+  $('#city').addEventListener('change', e => { st.city = e.target.value; st.id = ''; render(); });
+  $('#cat').addEventListener('change', e => { st.cat = e.target.value; st.id = ''; render(); });
+  $('#sort').addEventListener('change', e => { st.sort = e.target.value; if (st.sort === 'near' && !here) locate(); else render(); });
+  $('#near').addEventListener('click', locate);
+  $('#reset').addEventListener('click', () => { Object.assign(st, { q: '', c: '', city: '', cat: '', m: '', sort: 'rec', id: '' }); render(); });
+  $('#list').addEventListener('click', e => { const b = e.target.closest('[data-share]'); if (b) share(b.dataset.share); });
+  const sc = document.getElementById('scroller');
+  const onScroll = () => {
+    const el = getComputedStyle(sc).overflowY === 'auto' ? sc : document.documentElement;
+    const bottom = (el === sc ? sc.scrollTop + sc.clientHeight : window.scrollY + window.innerHeight);
+    if (current.length > shown && bottom > el.scrollHeight - 900) { shown += PAGE; render(true); }
+  };
+  sc.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('scroll', onScroll, { passive: true });
+}
+
+async function main() {
+  readUrl();
+  const d = await (await fetch('data.json', { cache: 'no-cache' })).json();
+  ALL = d.items.map((it, i) => ({ ...it, _i: i, _s: norm([it.name, it.city, it.country, it.cat, it.desc, it.info, it.michelin].join(' ')) }));
+  { const g = ALL.filter(it => it.ll).length; $("#near").title = `依離你多近排序（${ALL.length} 間中有 ${g} 間有位置，其餘排在最後）`; $("#near").setAttribute("aria-label", $("#near").title); }
+  const nc = new Set(ALL.map(it => it.country)).size;
+  $('#sub').textContent = `${ALL.length} 間餐廳・${nc} 個國家地區・米其林 ${ALL.filter(it => it.michelin).length} 間`;
+  $('#updated').textContent = `資料更新：${d.updated}`;
+  bind();
+  if (st.sort === 'near') st.sort = 'rec';
+  render();
+  if (st.id) document.getElementById('r-' + st.id)?.scrollIntoView({ block: 'center' });
+}
+main().catch(e => { $('#sub').textContent = '資料載入失敗，請重新整理'; console.error(e); });

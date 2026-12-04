@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>餐廳口袋名單｜台灣、日本、亞洲到歐洲 1,100 多間餐廳與米其林</title>
+<meta name="description" content="整理台灣、日本、中國、泰國、港澳、新加坡與歐洲 1,100 多間餐廳：米其林星級、特色、地址營業時間、Google 地圖一鍵導航，可依城市、菜系、星級篩選與找附近。">
+<link rel="canonical" href="https://tonychuangtw.github.io/eats/">
+<meta property="og:url" content="https://tonychuangtw.github.io/eats/">
+<meta property="og:title" content="餐廳口袋名單">
+<meta property="og:description" content="1,100 多間餐廳，依城市、菜系、米其林星級查找，附 Google 地圖。">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#b3261e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🍽️%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[
+{"@type":"WebSite","@id":"https://tonychuangtw.github.io/eats/#website","url":"https://tonychuangtw.github.io/eats/","name":"餐廳口袋名單","description":"台灣、日本、亞洲到歐洲 1,100 多間餐廳與米其林星級，依城市、菜系、星級查找，附 Google 地圖。","inLanguage":"zh-Hant"}
+]}
+</script>
+
+</head>
+<body>
+<div class="scroller" id="scroller">
+<header class="top">
+  <h1>🍽️ 餐廳口袋名單</h1>
+  <p class="sub" id="sub">載入中…</p>
+</header>
+
+<section class="filters" aria-label="篩選">
+  <div class="searchrow">
+    <input id="q" type="search" placeholder="搜尋店名、菜色、城市、地址…" autocomplete="off" enterkeyhint="search" aria-label="搜尋">
+    <button id="near" class="btn" type="button" title="依離你多近排序">📍 附近</button>
+  </div>
+  <div class="chips" id="countries" role="group" aria-label="國家／地區"></div>
+  <div class="selrow">
+    <label>城市 <select id="city"><option value="">全部</option></select></label>
+    <label>菜系 <select id="cat"><option value="">全部</option></select></label>
+    <label>排序 <select id="sort">
+      <option value="rec">推薦</option>
+      <option value="star">星級高到低</option>
+      <option value="name">店名</option>
+      <option value="near">離我最近</option>
+    </select></label>
+  </div>
+  <div class="chips" id="michelin" role="group" aria-label="米其林"></div>
+  <div class="statusrow"><span id="count"></span> <button id="reset" class="link" type="button" hidden>清除條件</button></div>
+</section>
+
+<main id="list" aria-live="polite"></main>
+<div id="more" class="more"></div>
+
+<footer class="foot">
+  <p>資料整理自私人筆記與公開網路資訊，營業時間、價格、星級可能已變動，出發前請先用 Google 地圖或官網確認。米其林星級以 <a href="https://guide.michelin.com/" rel="noopener" target="_blank">MICHELIN Guide</a> 官網為準。照片版權屬各來源網站，點照片下方來源可看原頁。</p>
+  <p id="updated"></p>
+</footer>
+</div>
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="app.js" defer></script>
+</body>
+</html>
