@@ -117,7 +117,8 @@ function render(keepPage) {
   let list = filtered();
   let gone = false;
   if (st.id) {
-    const one = ALL.find(it => it.id === st.id);
+    const one = ALL.find(it => it.id === st.id || (it.aka || []).includes(st.id));
+    if (one && one.id !== st.id) st.id = one.id;  // 12/06 合併重複列：舊分享連結的 ID 對到合併後那家
     if (one) list = [one]; else gone = true;  // 分享連結的店已下架或改名：說清楚，下面列全部
   }
   current = sortList(list);
