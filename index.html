@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>餐廳口袋名單｜1,100 多間餐廳與米其林星級查找</title>
+<meta name="description" content="整理台灣、日本、中國、泰國、港澳、新加坡與歐洲 1,100 多間餐廳：米其林星級、特色、地址營業時間、Google 地圖一鍵導航，可依城市、菜系、星級篩選與找附近。">
+<link rel="canonical" href="https://tonychuangtw.github.io/eats/">
+<meta property="og:url" content="https://tonychuangtw.github.io/eats/">
+<meta property="og:title" content="餐廳口袋名單">
+<meta property="og:description" content="1,100 多間餐廳，依城市、菜系、米其林星級查找，附 Google 地圖。">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://tonychuangtw.github.io/eats/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#b3261e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🍽️%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[
+{"@type":"WebSite","@id":"https://tonychuangtw.github.io/eats/#website","url":"https://tonychuangtw.github.io/eats/","name":"餐廳口袋名單","description":"台灣、日本、亞洲到歐洲 1,100 多間餐廳與米其林星級，依城市、菜系、星級查找，附 Google 地圖。","inLanguage":"zh-Hant","publisher":{"@id":"https://tonychuangtw.github.io/eats/#org"}},
+{"@type":"WebPage","@id":"https://tonychuangtw.github.io/eats/#page","url":"https://tonychuangtw.github.io/eats/","name":"餐廳口袋名單","isPartOf":{"@id":"https://tonychuangtw.github.io/eats/#website"},"dateModified":"2026-12-10","inLanguage":"zh-Hant"},
+{"@type":"Organization","@id":"https://tonychuangtw.github.io/eats/#org","name":"餐廳口袋名單","url":"https://tonychuangtw.github.io/eats/","logo":"https://tonychuangtw.github.io/eats/og.png","description":"個人整理的免費餐廳查找清單，資料來自站主私人筆記、店家官網與 MICHELIN Guide 公開資訊。","sameAs":["https://github.com/tonychuangtw/eats"]}
+]}
+</script>
+
+</head>
+<body>
+<div class="scroller" id="scroller">
+<header class="top">
+  <h1>🍽️ 餐廳口袋名單</h1>
+  <p class="sub" id="sub">載入中…</p>
+</header>
+
+<section class="filters" aria-label="篩選">
+  <div class="searchrow">
+    <input id="q" type="search" placeholder="搜尋店名、菜色、城市、地址…" autocomplete="off" enterkeyhint="search" aria-label="搜尋">
+    <button id="near" class="btn" type="button" title="依離你多近排序">📍 附近</button>
+  </div>
+  <div class="chips" id="countries" role="group" aria-label="國家／地區"></div>
+  <div class="selrow">
+    <label>城市 <select id="city"><option value="">全部</option></select></label>
+    <label>菜系 <select id="cat"><option value="">全部</option></select></label>
+    <label>排序 <select id="sort">
+      <option value="rec">推薦</option>
+      <option value="star">星級高到低</option>
+      <option value="name">店名</option>
+      <option value="near">離我最近</option>
+    </select></label>
+  </div>
+  <div class="chips" id="michelin" role="group" aria-label="米其林"></div>
+  <div class="statusrow"><span id="count"></span> <button id="reset" class="link" type="button" hidden>清除條件</button></div>
+</section>
+
+<main>
+<div id="list" aria-live="polite"></div>
+<div id="more" class="more"></div>
+<!--STATIC:START-->
+<section class="static" id="about">
+<h2>餐廳口袋名單是什麼？</h2>
+<p>餐廳口袋名單是一份個人整理的餐廳查找清單，收錄 1,170 間餐廳，其中米其林三星 26 間、二星 39 間、一星 102 間、必比登 36 間。每間附城市、菜系、價格、特色、地址營業時間、訂位方式與官網連結，可依國家、城市、菜系、星級篩選，或用「附近」依目前位置排序。</p>
+<h2>收錄哪些國家與地區？</h2>
+<ul class="cc">
+<li><a href="./?c=%E5%8F%B0%E7%81%A3">台灣</a>：502 間</li>
+<li><a href="./?c=%E6%97%A5%E6%9C%AC">日本</a>：266 間</li>
+<li><a href="./?c=%E4%B8%AD%E5%9C%8B">中國</a>：181 間</li>
+<li><a href="./?c=%E6%B3%B0%E5%9C%8B">泰國</a>：60 間</li>
+<li><a href="./?c=%E6%BE%B3%E9%96%80">澳門</a>：32 間</li>
+<li><a href="./?c=%E9%A6%99%E6%B8%AF">香港</a>：32 間</li>
+<li><a href="./?c=%E6%96%B0%E5%8A%A0%E5%9D%A1">新加坡</a>：29 間</li>
+<li><a href="./?c=%E6%B3%95%E5%9C%8B">法國</a>：18 間</li>
+<li><a href="./?c=%E8%A5%BF%E7%8F%AD%E7%89%99">西班牙</a>：16 間</li>
+<li><a href="./?c=%E8%B6%8A%E5%8D%97">越南</a>：10 間</li>
+<li><a href="./?c=%E7%BE%A9%E5%A4%A7%E5%88%A9">義大利</a>：8 間</li>
+<li><a href="./?c=%E5%8A%A0%E6%8B%BF%E5%A4%A7">加拿大</a>：6 間</li>
+<li><a href="./?c=%E9%9F%93%E5%9C%8B">韓國</a>：5 間</li>
+<li><a href="./?c=%E8%8B%B1%E5%9C%8B">英國</a>：3 間</li>
+<li><a href="./?c=%E9%A6%AC%E4%BE%86%E8%A5%BF%E4%BA%9E">馬來西亞</a>：2 間</li>
+</ul>
+<h2>米其林三星餐廳有哪些？</h2>
+<ul class="stars">
+<li><a href="./?id=cd021f00">新榮記（成都華商店）</a>（中國 四川成都・中菜）</li>
+<li><a href="./?id=361687d1">Les Amis</a>（新加坡 新加坡・西式創意）</li>
+<li><a href="./?id=213b28a8">Odette</a>（新加坡 新加坡・西式創意）</li>
+<li><a href="./?id=20afa20e">一子相伝なかむら</a>（日本 京都・日料）</li>
+<li><a href="./?id=28d3b265">未在</a>（日本 京都・日料）</li>
+<li><a href="./?id=d82bc7f1">瓢亭</a>（日本 京都・懷石）</li>
+<li><a href="./?id=fb0dc1e0">HAJIME</a>（日本 大阪・西式創意）</li>
+<li><a href="./?id=7bcf68f4">太庵 Taian</a>（日本 大阪・懷石）</li>
+<li><a href="./?id=c1cc79a1">Myoujyaku明寂</a>（日本 東京・日料）</li>
+<li><a href="./?id=5877f7a1">カンテサンス（Quintessence）</a>（日本 東京・法菜）</li>
+<li><a href="./?id=eadd99a1">茶禪華</a>（日本 東京・中菜）</li>
+<li><a href="./?id=5feaabff">Alléno Paris</a>（法國 巴黎・西式）</li>
+<li><a href="./?id=c042c45c">Le Cinq</a>（法國 巴黎・西式）</li>
+<li><a href="./?id=a826dd20">Plénitude</a>（法國 巴黎・法菜）</li>
+<li><a href="./?id=f4837eab">Mirazur</a>（法國 蒙頓・西式）</li>
+<li><a href="./?id=0dd27870">Sorn</a>（泰國 曼谷・泰式）</li>
+<li><a href="./?id=e970762f">Suhring</a>（泰國 曼谷・德國菜）</li>
+<li><a href="./?id=06dc2449">Robuchon a Dome</a>（澳門 澳門・法菜）</li>
+<li><a href="./?id=d035acec">譽瓏軒</a>（澳門 澳門・粵菜）</li>
+<li><a href="./?id=08f97c71">OSteria francescana</a>（義大利 摩德納・西式）</li>
+<li><a href="./?id=b24470d3">Alain Ducasse at The Dorchester</a>（英國 倫敦・西式）</li>
+<li><a href="./?id=718499b3">Cocina Hermanos Torres</a>（西班牙 巴塞隆那・西式）</li>
+<li><a href="./?id=d0fb0dcc">Disfrutar</a>（西班牙 巴塞隆那・西式）</li>
+<li><a href="./?id=e0dd41e0">Lasarte</a>（西班牙 巴塞隆那・西式）</li>
+<li><a href="./?id=237469bc">El Celler De Can Roca</a>（西班牙 赫羅納・西式）</li>
+<li><a href="./?id=ebef4f46">DiverXO</a>（西班牙 馬德里・西式）</li>
+</ul>
+<h2>資料從哪裡來、多久更新？</h2>
+<p>資料由站主的私人餐廳筆記整理，補上店家官網與 <a href="https://guide.michelin.com/" rel="noopener">MICHELIN Guide</a> 公開資訊；米其林星級以官網為準。最後更新：<time datetime="2026-12-10">2026-12-10</time>。營業時間、價格與訂位方式可能變動，出發前請用 Google 地圖或官網確認。</p>
+<h2>怎麼找附近的餐廳？</h2>
+<p>按搜尋列旁的「📍 附近」，允許瀏覽器取得位置後，清單會依距離由近到遠排序；有座標的店才會排進距離排序。</p>
+<h2>更新紀錄</h2>
+<ul><li><time datetime="2026-12-10">2026-12-10</time>：資料更新，1,170 間</li><li><time datetime="2026-12-04">2026-12-04</time>：公開上線</li></ul>
+<h2>關於與聯絡</h2>
+<p>個人整理、免費、無廣告，不收店家費用。資料有誤或店已歇業，歡迎到 <a href="https://github.com/tonychuangtw/eats/issues" rel="noopener">GitHub Issues</a> 回報。</p>
+</section>
+<!--STATIC:END-->
+</main>
+
+<footer class="foot">
+  <p>資料整理自私人筆記與公開網路資訊，營業時間、價格、星級可能已變動，出發前請先用 Google 地圖或官網確認。米其林星級以 <a href="https://guide.michelin.com/" rel="noopener" target="_blank">MICHELIN Guide</a> 官網為準。照片版權屬各來源網站，點照片下方來源可看原頁。</p>
+  <p id="updated"></p>
+</footer>
+</div>
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="app.js" defer></script>
+</body>
+</html>
