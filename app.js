@@ -5,7 +5,8 @@ const STAR_RANK = { '三星': 5, '二星': 4, '一星': 3, '必比登': 2, '入�
 const COUNTRY_ORDER = ['台灣', '日本', '中國', '泰國', '香港', '澳門', '新加坡'];
 const PAGE = 48;
 const $ = s => document.querySelector(s);
-const st = { q: '', c: '', city: '', cat: '', m: '', sort: 'rec', id: '' };
+const st = { q: '', c: '', city: '', cat: '', m: '', book: '', sort: 'rec', id: '' };
+const isOnline = it => (it.book_how || '').includes('線上訂位');
 let ALL = [], here = null, shown = PAGE, current = [];
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -22,11 +23,11 @@ function readUrl() {
   // 網址參數不分大小寫（shared §16）
   const p = new URLSearchParams(location.search);
   const g = k => { for (const [kk, v] of p) if (kk.toLowerCase() === k) return v; return ''; };
-  Object.assign(st, { q: g('q'), c: g('c'), city: g('city'), cat: g('cat'), m: g('m'), sort: g('sort') || 'rec', id: g('id').toLowerCase() });
+  Object.assign(st, { q: g('q'), c: g('c'), city: g('city'), cat: g('cat'), m: g('m'), book: g('book') === '1' ? '1' : '', sort: g('sort') || 'rec', id: g('id').toLowerCase() });
 }
 function writeUrl() {
   const p = new URLSearchParams();
-  for (const k of ['q', 'c', 'city', 'cat', 'm', 'id']) if (st[k]) p.set(k, st[k]);
+  for (const k of ['q', 'c', 'city', 'cat', 'm', 'book', 'id']) if (st[k]) p.set(k, st[k]);
   if (st.sort !== 'rec' && st.sort !== 'near') p.set('sort', st.sort);
   history.replaceState(null, '', location.pathname + (p.toString() ? '?' + p : ''));
 }
@@ -46,6 +47,7 @@ function filtered(skip) {
     (skip === 'city' || !st.city || it.city === st.city) &&
     (skip === 'cat' || !st.cat || it.cat === st.cat) &&
     (skip === 'm' || !st.m || (st.m === '有星' ? STAR_RANK[it.michelin] >= 3 : st.m === '米其林' ? !!it.michelin : it.michelin === st.m)) &&
+    (skip === 'book' || !st.book || isOnline(it)) &&
     (!q || it._s.includes(q)));
 }
 
@@ -76,6 +78,11 @@ function renderMichelin() {
   const opts = [['', '不限', null], ['米其林', '米其林全部', all], ['有星', '⭐ 有星', stars]].concat(LEVELS.map(l => [l, l, cnt.get(l) || 0]));
   $('#michelin').innerHTML = opts.filter(([v, , n]) => n === null || n > 0 || st.m === v)
     .map(([v, label, n]) => `<button class="chip${st.m === v ? ' on' : ''}" data-m="${esc(v)}">${esc(label)}${n === null ? '' : `<small>${n}</small>`}</button>`).join('');
+}
+
+function renderBook() {
+  const n = filtered('book').filter(isOnline).length;
+  $('#book').innerHTML = `<button class="chip${st.book ? ' on' : ''}" data-book="1" aria-pressed="${!!st.book}">📅 可線上訂位<small>${n}</small></button>`;
 }
 
 function sortList(list) {
@@ -121,6 +128,7 @@ function render(keepPage) {
   fillSelect($('#city'), 'city', st.city);
   fillSelect($('#cat'), 'cat', st.cat);
   renderMichelin();
+  renderBook();
   $('#sort').value = st.sort;
   $('#q').value !== st.q && ($('#q').value = st.q);
   $('#near').classList.toggle('on', st.sort === 'near' && !!here);
@@ -134,7 +142,7 @@ function render(keepPage) {
   current = sortList(list);
   const noGeo = st.sort === 'near' && here ? current.filter(it => !it.ll).length : 0;
   $('#count').textContent = gone ? `這個分享連結已失效（店可能已下架或改名），以下是全部 ${current.length} 間` : st.id ? '分享給你的這一間' : `共 ${current.length} 間` + (noGeo ? `（其中 ${noGeo} 間沒有座標，排在最後）` : '');
-  $('#reset').hidden = !(st.q || st.c || st.city || st.cat || st.m || st.id || st.sort !== 'rec');
+  $('#reset').hidden = !(st.q || st.c || st.city || st.cat || st.m || st.book || st.id || st.sort !== 'rec');
   $('#list').innerHTML = current.length ? current.slice(0, shown).map(card).join('') : '<p class="empty">沒有符合條件的餐廳，換個關鍵字或清除條件試試。</p>';
   $('#more').textContent = current.length > shown ? `還有 ${current.length - shown} 間，往下捲會繼續載入` : '';
   writeUrl();
@@ -167,11 +175,12 @@ function bind() {
   $('#q').addEventListener('input', e => { clearTimeout(tmr); tmr = setTimeout(() => { st.q = e.target.value.trim(); st.id = ''; render(); }, 180); });
   $('#countries').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; st.c = b.dataset.c; st.city = ''; st.id = ''; render(); });
   $('#michelin').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; st.m = b.dataset.m; st.id = ''; render(); });
+  $('#book').addEventListener('click', e => { if (!e.target.closest('[data-book]')) return; st.book = st.book ? '' : '1'; st.id = ''; render(); });
   $('#city').addEventListener('change', e => { st.city = e.target.value; st.id = ''; render(); });
   $('#cat').addEventListener('change', e => { st.cat = e.target.value; st.id = ''; render(); });
   $('#sort').addEventListener('change', e => { st.sort = e.target.value; if (st.sort === 'near' && !here) locate(); else render(); });
   $('#near').addEventListener('click', locate);
-  $('#reset').addEventListener('click', () => { Object.assign(st, { q: '', c: '', city: '', cat: '', m: '', sort: 'rec', id: '' }); render(); });
+  $('#reset').addEventListener('click', () => { Object.assign(st, { q: '', c: '', city: '', cat: '', m: '', book: '', sort: 'rec', id: '' }); render(); });
   $('#list').addEventListener('click', e => { const b = e.target.closest('[data-share]'); if (b) share(b.dataset.share); });
   const sc = document.getElementById('scroller');
   const onScroll = () => {
