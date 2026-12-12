@@ -12,6 +12,12 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<':
 const norm = s => String(s ?? '').toLowerCase().replace(/\s+/g, '');
 const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
 
+// 12/11 夜檢：只有 book_how 寫「線上訂位」才顯示「📅 訂位」；平台頁但只能現場候位／電話的顯示「🔗 店頁」
+function bookLabel(it) {
+  const online = (it.book_how || '').includes('線上訂位');
+  if (it.book_site && it.book_site !== '官網') return online ? `📅 訂位・${it.book_site}` : `🔗 店頁・${it.book_site}`;
+  return online ? '📅 官網訂位' : '🌐 官網';
+}
 function readUrl() {
   // 網址參數不分大小寫（shared §16）
   const p = new URLSearchParams(location.search);
@@ -95,9 +101,8 @@ function card(it) {
     ? `<div class="ph"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${esc(it.photo)}" alt="${esc(it.name)} 照片" onerror="this.closest('.ph').classList.add('none');this.closest('.ph').innerHTML='🍽️'"><a class="src" href="${esc(it.photo_src)}" target="_blank" rel="noopener">照片：${esc(host(it.photo_src))}</a></div>`
     : '';
   const d = st.sort === 'near' && here && it.ll ? `<span class="dist">📍 ${fmtKm(km(here, it.ll))}</span>` : '';
-  // 訂位：平台頁用「📅 訂位」，只有官網就寫官網；電話點了直接撥
-  const online = it.book_url && it.book_site !== '官網';
-  const book = it.book_url ? `<a class="book" href="${esc(it.book_url)}" target="_blank" rel="noopener">${online ? `📅 訂位・${esc(it.book_site)}` : (it.book_how || '').includes('線上訂位') ? '📅 官網訂位' : '🌐 官網'}</a>` : '';
+  // 訂位：電話點了直接撥；按鈕字樣見 bookLabel
+  const book = it.book_url ? `<a class="book" href="${esc(it.book_url)}" target="_blank" rel="noopener">${esc(bookLabel(it))}</a>` : '';
   const tel = it.tel ? `<a href="tel:${esc(it.tel.replace(/[^+\d]/g, ''))}">📞 ${esc(it.tel)}</a>` : '';
   const how = [it.book_how, it.book_note].filter(Boolean).join('｜');
   const link = it.url && it.url !== it.michelin_url && it.url !== it.book_url ? `<a href="${esc(it.url)}" target="_blank" rel="noopener">🔗 ${esc(host(it.url) || '介紹')}</a>` : '';
