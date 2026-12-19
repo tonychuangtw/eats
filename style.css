@@ -20,7 +20,7 @@ h1{margin:0;font-size:1.35rem;white-space:nowrap}
 .selrow{display:flex;gap:8px;flex-wrap:wrap}
 .selrow label{display:flex;align-items:center;gap:4px;font-size:.88rem;color:var(--mute);white-space:nowrap;flex:1 1 130px;min-width:0}
 .selrow select{flex:1;min-width:0;font-size:15px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
-.statusrow{font-size:.88rem;color:var(--mute)}
+.statusrow{font-size:.88rem;color:var(--mute);display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
 .link{background:none;border:0;color:var(--red);cursor:pointer;font-size:.88rem;padding:0 4px;text-decoration:underline}
 #list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;padding:8px 16px 16px;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;min-width:0}

@@ -5,9 +5,15 @@ const STAR_RANK = { '三星': 5, '二星': 4, '一星': 3, '必比登': 2, '入�
 const COUNTRY_ORDER = ['台灣', '日本', '中國', '泰國', '香港', '澳門', '新加坡'];
 const PAGE = 48;
 const $ = s => document.querySelector(s);
-const st = { q: '', c: '', city: '', cat: '', m: '', book: '', sort: 'rec', id: '' };
+const st = { q: '', c: '', city: '', cat: '', m: '', book: '', new: '', sort: 'rec', id: '' };
 const isOnline = it => (it.book_how || '').includes('線上訂位');
-let ALL = [], here = null, shown = PAGE, current = [];
+let ALL = [], here = null, shown = PAGE, current = [], DATA_UPDATED = '';
+function isNew(it, days) {
+  const n = Number(days || 14);
+  if (!it.added || !DATA_UPDATED || !(n > 0)) return false;
+  const diff = (Date.parse(DATA_UPDATED + 'T00:00:00Z') - Date.parse(it.added + 'T00:00:00Z')) / 86400000;
+  return diff >= 0 && diff < n;
+}
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const norm = s => String(s ?? '').toLowerCase().replace(/\s+/g, '');
@@ -23,11 +29,11 @@ function readUrl() {
   // 網址參數不分大小寫（shared §16）
   const p = new URLSearchParams(location.search);
   const g = k => { for (const [kk, v] of p) if (kk.toLowerCase() === k) return v; return ''; };
-  Object.assign(st, { q: g('q'), c: g('c'), city: g('city'), cat: g('cat'), m: g('m'), book: g('book') === '1' ? '1' : '', sort: g('sort') || 'rec', id: g('id').toLowerCase() });
+  const nv = g('new'); Object.assign(st, { q: g('q'), c: g('c'), city: g('city'), cat: g('cat'), m: g('m'), book: g('book') === '1' ? '1' : '', new: /^[1-9]\d*$/.test(nv) ? nv : '', sort: g('sort') || 'rec', id: g('id').toLowerCase() });
 }
 function writeUrl() {
   const p = new URLSearchParams();
-  for (const k of ['q', 'c', 'city', 'cat', 'm', 'book', 'id']) if (st[k]) p.set(k, st[k]);
+  for (const k of ['q', 'c', 'city', 'cat', 'm', 'book', 'new', 'id']) if (st[k]) p.set(k, st[k]);
   if (st.sort !== 'rec' && st.sort !== 'near') p.set('sort', st.sort);
   history.replaceState(null, '', location.pathname + (p.toString() ? '?' + p : ''));
 }
@@ -48,6 +54,7 @@ function filtered(skip) {
     (skip === 'cat' || !st.cat || it.cat === st.cat) &&
     (skip === 'm' || !st.m || (st.m === '有星' ? STAR_RANK[it.michelin] >= 3 : st.m === '米其林' ? !!it.michelin : it.michelin === st.m)) &&
     (skip === 'book' || !st.book || isOnline(it)) &&
+    (skip === 'new' || !st.new || isNew(it, st.new)) &&
     (!q || it._s.includes(q)));
 }
 
@@ -82,7 +89,10 @@ function renderMichelin() {
 
 function renderBook() {
   const n = filtered('book').filter(isOnline).length;
-  $('#book').innerHTML = `<button class="chip${st.book ? ' on' : ''}" data-book="1" aria-pressed="${!!st.book}">📅 可線上訂位<small>${n}</small></button>`;
+  const nd = st.new || '14';
+  const nn = filtered('new').filter(it => isNew(it, nd)).length;
+  $('#book').innerHTML = `<button class="chip${st.book ? ' on' : ''}" data-book="1" aria-pressed="${!!st.book}">📅 可線上訂位<small>${n}</small></button>` +
+    `<button class="chip${st.new ? ' on' : ''}" data-new="${esc(nd)}" aria-pressed="${!!st.new}">🆕 最近 ${esc(nd)} 天新增<small>${nn}</small></button>`;
 }
 
 function sortList(list) {
@@ -142,7 +152,7 @@ function render(keepPage) {
   current = sortList(list);
   const noGeo = st.sort === 'near' && here ? current.filter(it => !it.ll).length : 0;
   $('#count').textContent = gone ? `這個分享連結已失效（店可能已下架或改名），以下是全部 ${current.length} 間` : st.id ? '分享給你的這一間' : `共 ${current.length} 間` + (noGeo ? `（其中 ${noGeo} 間沒有座標，排在最後）` : '');
-  $('#reset').hidden = !(st.q || st.c || st.city || st.cat || st.m || st.book || st.id || st.sort !== 'rec');
+  $('#reset').hidden = !(st.q || st.c || st.city || st.cat || st.m || st.book || st.new || st.id || st.sort !== 'rec');
   $('#list').innerHTML = current.length ? current.slice(0, shown).map(card).join('') : '<p class="empty">沒有符合條件的餐廳，換個關鍵字或清除條件試試。</p>';
   $('#more').textContent = current.length > shown ? `還有 ${current.length - shown} 間，往下捲會繼續載入` : '';
   writeUrl();
@@ -175,12 +185,13 @@ function bind() {
   $('#q').addEventListener('input', e => { clearTimeout(tmr); tmr = setTimeout(() => { st.q = e.target.value.trim(); st.id = ''; render(); }, 180); });
   $('#countries').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; st.c = b.dataset.c; st.city = ''; st.id = ''; render(); });
   $('#michelin').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; st.m = b.dataset.m; st.id = ''; render(); });
-  $('#book').addEventListener('click', e => { if (!e.target.closest('[data-book]')) return; st.book = st.book ? '' : '1'; st.id = ''; render(); });
+  $('#book').addEventListener('click', e => { if (e.target.closest('[data-book]')) { st.book = st.book ? '' : '1'; st.id = ''; render(); } else if (e.target.closest('[data-new]')) { st.new = st.new ? '' : (e.target.closest('[data-new]').dataset.new || '14'); st.id = ''; render(); } });
+  $('#exportCsv')?.addEventListener('click', exportCsv);
   $('#city').addEventListener('change', e => { st.city = e.target.value; st.id = ''; render(); });
   $('#cat').addEventListener('change', e => { st.cat = e.target.value; st.id = ''; render(); });
   $('#sort').addEventListener('change', e => { st.sort = e.target.value; if (st.sort === 'near' && !here) locate(); else render(); });
   $('#near').addEventListener('click', locate);
-  $('#reset').addEventListener('click', () => { Object.assign(st, { q: '', c: '', city: '', cat: '', m: '', book: '', sort: 'rec', id: '' }); render(); });
+  $('#reset').addEventListener('click', () => { Object.assign(st, { q: '', c: '', city: '', cat: '', m: '', book: '', new: '', sort: 'rec', id: '' }); render(); });
   $('#list').addEventListener('click', e => { const b = e.target.closest('[data-share]'); if (b) share(b.dataset.share); });
   const sc = document.getElementById('scroller');
   const onScroll = () => {
@@ -195,6 +206,7 @@ function bind() {
 async function main() {
   readUrl();
   const d = await (await fetch('data.json', { cache: 'no-cache' })).json();
+  DATA_UPDATED = d.updated || '';
   ALL = d.items.map((it, i) => ({ ...it, _i: i, _s: norm([it.name, it.city, it.country, it.cat, it.desc, it.info, it.michelin].join(' ')) }));
   { const g = ALL.filter(it => it.ll).length; $("#near").title = `依離你多近排序（${ALL.length} 間中有 ${g} 間有位置，其餘排在最後）`; $("#near").setAttribute("aria-label", $("#near").title); }
   const nc = new Set(ALL.map(it => it.country)).size;
@@ -206,3 +218,22 @@ async function main() {
   if (st.id) document.getElementById('r-' + st.id)?.scrollIntoView({ block: 'center' });
 }
 main().catch(e => { $('#sub').textContent = '資料載入失敗，請重新整理'; console.error(e); });
+
+function csvCell(v) {
+  const s = String(v ?? '');
+  return /[",
+]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function exportCsv() {
+  if (!current.length) return;
+  const header = ['名稱', '國家', '城市', '分類', '米其林', '價格', '特色', '地址與營業時間', '訂位網址', '電話', 'Google地圖', '緯度', '經度', '新增日期'];
+  const rows = current.map(it => [it.name, it.country, it.city, it.cat, it.michelin || '', it.price || '', it.desc || '', it.info || '', it.book_url || '', it.tel || '', it.maps || '', it.ll ? it.ll[0] : '', it.ll ? it.ll[1] : '', it.added || '']);
+  const csv = '\uFEFF' + [header, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `eats-mymaps-${DATA_UPDATED || 'export'}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
