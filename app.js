@@ -221,8 +221,7 @@ main().catch(e => { $('#sub').textContent = '資料載入失敗，請重新整�
 
 function csvCell(v) {
   const s = String(v ?? '');
-  return /[",
-]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 function exportCsv() {
   if (!current.length) return;
