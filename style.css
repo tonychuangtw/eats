@@ -56,3 +56,6 @@ h1{margin:0;font-size:1.35rem;white-space:nowrap}
 .static ul{margin:0;padding-left:1.2em}
 .static ul.cc{display:flex;flex-wrap:wrap;gap:4px 16px;list-style:none;padding:0}
 .static a{color:#b3261e}
+
+.chips .lab{flex:none;align-self:center;color:var(--mute);font-size:.85rem}
+.info.unk{color:var(--mute)}

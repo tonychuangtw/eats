@@ -5,7 +5,7 @@ const STAR_RANK = { '三星': 5, '二星': 4, '一星': 3, '必比登': 2, '入�
 const COUNTRY_ORDER = ['台灣', '日本', '中國', '泰國', '香港', '澳門', '新加坡'];
 const PAGE = 48;
 const $ = s => document.querySelector(s);
-const st = { q: '', c: '', city: '', cat: '', m: '', book: '', new: '', sort: 'rec', id: '' };
+const st = { q: '', c: '', city: '', cat: '', m: '', book: '', new: '', day: '', sort: 'rec', id: '' };
 const isOnline = it => (it.book_how || '').includes('線上訂位');
 let ALL = [], here = null, shown = PAGE, current = [], DATA_UPDATED = '';
 function isNew(it, days) {
@@ -29,11 +29,11 @@ function readUrl() {
   // 網址參數不分大小寫（shared §16）
   const p = new URLSearchParams(location.search);
   const g = k => { for (const [kk, v] of p) if (kk.toLowerCase() === k) return v; return ''; };
-  const nv = g('new'); Object.assign(st, { q: g('q'), c: g('c'), city: g('city'), cat: g('cat'), m: g('m'), book: g('book') === '1' ? '1' : '', new: /^[1-9]\d*$/.test(nv) ? nv : '', sort: g('sort') || 'rec', id: g('id').toLowerCase() });
+  const nv = g('new'); Object.assign(st, { q: g('q'), c: g('c'), city: g('city'), cat: g('cat'), m: g('m'), book: g('book') === '1' ? '1' : '', new: /^[1-9]\d*$/.test(nv) ? nv : '', day: /^[0-7]$/.test(g('day')) ? g('day') : '', sort: g('sort') || 'rec', id: g('id').toLowerCase() });
 }
 function writeUrl() {
   const p = new URLSearchParams();
-  for (const k of ['q', 'c', 'city', 'cat', 'm', 'book', 'new', 'id']) if (st[k]) p.set(k, st[k]);
+  for (const k of ['q', 'c', 'city', 'cat', 'm', 'book', 'new', 'day', 'id']) if (st[k]) p.set(k, st[k]);
   if (st.sort !== 'rec' && st.sort !== 'near') p.set('sort', st.sort);
   history.replaceState(null, '', location.pathname + (p.toString() ? '?' + p : ''));
 }
@@ -55,6 +55,7 @@ function filtered(skip) {
     (skip === 'm' || !st.m || (st.m === '有星' ? STAR_RANK[it.michelin] >= 3 : st.m === '米其林' ? !!it.michelin : it.michelin === st.m)) &&
     (skip === 'book' || !st.book || isOnline(it)) &&
     (skip === 'new' || !st.new || isNew(it, st.new)) &&
+    (skip === 'day' || !st.day || (st.day === '0' ? !it.days : (it.days || '').includes(st.day))) &&
     (!q || it._s.includes(q)));
 }
 
@@ -95,6 +96,22 @@ function renderBook() {
     `<button class="chip${st.new ? ' on' : ''}" data-new="${esc(nd)}" aria-pressed="${!!st.new}">🆕 最近 ${esc(nd)} 天新增<small>${nn}</small></button>`;
 }
 
+// 12/21 TG1378：星期幾有開。it.days＝有開的日子（1=週一…7=週日）；沒有 days＝沒查到，絕不當成有開
+const WEEK = ['一', '二', '三', '四', '五', '六', '日'];
+const todayNo = () => String(new Date().getDay() || 7);
+function daysLabel(it) {
+  if (!it.days) return '營業日未確認' + (it.days_note ? `（${it.days_note}）` : '');
+  const off = WEEK.filter((_, i) => !it.days.includes(String(i + 1)));
+  const main = !off.length ? '每天有開' : it.days.length <= 2 ? `只開週${WEEK.filter((_, i) => it.days.includes(String(i + 1))).join('、')}` : `週${off.join('、')}公休`;
+  return main + (it.days_note ? `｜${it.days_note}` : '');
+}
+function renderDays() {
+  const base = filtered('day'), t = todayNo();
+  const chip = (v, label, n) => `<button class="chip${st.day === v ? ' on' : ''}" data-day="${v}" aria-pressed="${st.day === v}">${label}<small>${n}</small></button>`;
+  $('#days').innerHTML = '<span class="lab">有開</span>' + WEEK.map((w, i) => { const v = String(i + 1); return chip(v, `週${w}${v === t ? '（今天）' : ''}`, base.filter(it => (it.days || '').includes(v)).length); }).join('') +
+    chip('0', '營業日未確認', base.filter(it => !it.days).length);
+}
+
 function sortList(list) {
   const byName = (a, b) => a.name.localeCompare(b.name, 'zh-Hant');
   if (st.sort === 'near' && here) {
@@ -127,7 +144,7 @@ function card(it) {
   return `<article class="card${st.id === it.id ? ' hl' : ''}" id="r-${esc(it.id)}">${ph}<div class="body">
 <h2 class="name">${esc(it.name)}${badge(it.michelin)}</h2>
 <div class="meta"><span>${esc(it.country)}・${esc(it.city)}</span><span>${esc(it.cat)}</span>${it.price ? `<span>💰 ${esc(it.price)}</span>` : ''}${d}</div>
-${it.desc ? `<p class="desc">${esc(it.desc)}</p>` : ''}${it.info ? `<p class="info">🕘 ${esc(it.info)}</p>` : ''}${how ? `<p class="info">📅 訂位：${esc(how)}</p>` : ''}
+${it.desc ? `<p class="desc">${esc(it.desc)}</p>` : ''}${it.info ? `<p class="info">🕘 ${esc(it.info)}</p>` : ''}<p class="info days${it.days ? '' : ' unk'}">🗓️ ${esc(daysLabel(it))}</p>${how ? `<p class="info">📅 訂位：${esc(how)}</p>` : ''}
 <div class="acts"><a class="map" href="${esc(it.maps)}" target="_blank" rel="noopener">🗺️ Google 地圖</a>${book}${tel}${link}${mlink}<button type="button" data-share="${esc(it.id)}">↗ 分享</button></div>
 </div></article>`;
 }
@@ -139,6 +156,7 @@ function render(keepPage) {
   fillSelect($('#cat'), 'cat', st.cat);
   renderMichelin();
   renderBook();
+  renderDays();
   $('#sort').value = st.sort;
   $('#q').value !== st.q && ($('#q').value = st.q);
   $('#near').classList.toggle('on', st.sort === 'near' && !!here);
@@ -151,8 +169,9 @@ function render(keepPage) {
   }
   current = sortList(list);
   const noGeo = st.sort === 'near' && here ? current.filter(it => !it.ll).length : 0;
-  $('#count').textContent = gone ? `這個分享連結已失效（店可能已下架或改名），以下是全部 ${current.length} 間` : st.id ? '分享給你的這一間' : `共 ${current.length} 間` + (noGeo ? `（其中 ${noGeo} 間沒有座標，排在最後）` : '');
-  $('#reset').hidden = !(st.q || st.c || st.city || st.cat || st.m || st.book || st.new || st.id || st.sort !== 'rec');
+  const unk = !st.id && st.day && st.day !== '0' ? filtered('day').filter(it => !it.days).length : 0;
+  $('#count').textContent = gone ? `這個分享連結已失效（店可能已下架或改名），以下是全部 ${current.length} 間` : st.id ? '分享給你的這一間' : `共 ${current.length} 間` + (noGeo ? `（其中 ${noGeo} 間沒有座標，排在最後）` : '') + (unk ? `，另有 ${unk} 間營業日未確認沒列出` : '');
+  $('#reset').hidden = !(st.q || st.c || st.city || st.cat || st.m || st.book || st.new || st.day || st.id || st.sort !== 'rec');
   $('#list').innerHTML = current.length ? current.slice(0, shown).map(card).join('') : '<p class="empty">沒有符合條件的餐廳，換個關鍵字或清除條件試試。</p>';
   $('#more').textContent = current.length > shown ? `還有 ${current.length - shown} 間，往下捲會繼續載入` : '';
   writeUrl();
@@ -186,12 +205,13 @@ function bind() {
   $('#countries').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; st.c = b.dataset.c; st.city = ''; st.id = ''; render(); });
   $('#michelin').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; st.m = b.dataset.m; st.id = ''; render(); });
   $('#book').addEventListener('click', e => { if (e.target.closest('[data-book]')) { st.book = st.book ? '' : '1'; st.id = ''; render(); } else if (e.target.closest('[data-new]')) { st.new = st.new ? '' : (e.target.closest('[data-new]').dataset.new || '14'); st.id = ''; render(); } });
+  $('#days').addEventListener('click', e => { const b = e.target.closest('[data-day]'); if (!b) return; st.day = st.day === b.dataset.day ? '' : b.dataset.day; st.id = ''; render(); });
   $('#exportCsv')?.addEventListener('click', exportCsv);
   $('#city').addEventListener('change', e => { st.city = e.target.value; st.id = ''; render(); });
   $('#cat').addEventListener('change', e => { st.cat = e.target.value; st.id = ''; render(); });
   $('#sort').addEventListener('change', e => { st.sort = e.target.value; if (st.sort === 'near' && !here) locate(); else render(); });
   $('#near').addEventListener('click', locate);
-  $('#reset').addEventListener('click', () => { Object.assign(st, { q: '', c: '', city: '', cat: '', m: '', book: '', new: '', sort: 'rec', id: '' }); render(); });
+  $('#reset').addEventListener('click', () => { Object.assign(st, { q: '', c: '', city: '', cat: '', m: '', book: '', new: '', day: '', sort: 'rec', id: '' }); render(); });
   $('#list').addEventListener('click', e => { const b = e.target.closest('[data-share]'); if (b) share(b.dataset.share); });
   const sc = document.getElementById('scroller');
   const onScroll = () => {
@@ -225,8 +245,8 @@ function csvCell(v) {
 }
 function exportCsv() {
   if (!current.length) return;
-  const header = ['名稱', '國家', '城市', '分類', '米其林', '價格', '特色', '地址與營業時間', '訂位網址', '電話', 'Google地圖', '緯度', '經度', '新增日期'];
-  const rows = current.map(it => [it.name, it.country, it.city, it.cat, it.michelin || '', it.price || '', it.desc || '', it.info || '', it.book_url || '', it.tel || '', it.maps || '', it.ll ? it.ll[0] : '', it.ll ? it.ll[1] : '', it.added || '']);
+  const header = ['名稱', '國家', '城市', '分類', '米其林', '價格', '特色', '地址與營業時間', '營業日', '訂位網址', '電話', 'Google地圖', '緯度', '經度', '新增日期'];
+  const rows = current.map(it => [it.name, it.country, it.city, it.cat, it.michelin || '', it.price || '', it.desc || '', it.info || '', daysLabel(it), it.book_url || '', it.tel || '', it.maps || '', it.ll ? it.ll[0] : '', it.ll ? it.ll[1] : '', it.added || '']);
   const csv = '\uFEFF' + [header, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
