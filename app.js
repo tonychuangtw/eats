@@ -47,7 +47,7 @@ function km(a, b) {
 const fmtKm = d => d < 1 ? `${Math.round(d * 1000)} 公尺` : d < 100 ? `${d.toFixed(1)} 公里` : `${Math.round(d)} 公里`;
 
 function filtered(skip) {
-  const q = norm(st.q);
+  const q = String(st.q || '').split(/\s+/).map(norm).filter(Boolean);  // 空格拆詞、全部都要有（「高雄 火鍋」）
   return ALL.filter(it =>
     (skip === 'c' || !st.c || it.country === st.c) &&
     (skip === 'city' || !st.city || it.city === st.city) &&
@@ -56,7 +56,7 @@ function filtered(skip) {
     (skip === 'book' || !st.book || isOnline(it)) &&
     (skip === 'new' || !st.new || isNew(it, st.new)) &&
     (skip === 'day' || !st.day || (st.day === '0' ? !it.days : (it.days || '').includes(st.day))) &&
-    (!q || it._s.includes(q)));
+    q.every(w => it._s.includes(w)));
 }
 
 function countBy(list, key) {
@@ -101,8 +101,9 @@ const WEEK = ['一', '二', '三', '四', '五', '六', '日'];
 const todayNo = () => String(new Date().getDay() || 7);
 function daysLabel(it) {
   if (!it.days) return '營業日未確認' + (it.days_note ? `（${it.days_note}）` : '');
-  const off = WEEK.filter((_, i) => !it.days.includes(String(i + 1)));
-  const main = !off.length ? '每天有開' : it.days.length <= 2 ? `只開週${WEEK.filter((_, i) => it.days.includes(String(i + 1))).join('、')}` : `週${off.join('、')}公休`;
+  const has = (s, i) => (s || '').includes(String(i + 1));
+  const off = WEEK.filter((_, i) => !has(it.days, i) && !has(it.days_unsure, i));
+  const main = it.days_unsure ? `確定有開：週${WEEK.filter((_, i) => has(it.days, i)).join('、')}` + (off.length ? `；週${off.join('、')}公休` : '') : !off.length ? '每天有開' : it.days.length <= 2 ? `只開週${WEEK.filter((_, i) => it.days.includes(String(i + 1))).join('、')}` : `週${off.join('、')}公休`;
   return main + (it.days_note ? `｜${it.days_note}` : '');
 }
 function renderDays() {
@@ -130,6 +131,14 @@ function badge(m) {
   return `<span class="badge${cls}">${label}</span>`;
 }
 
+// 12/25 客人逛站：地址不再用時鐘圖示；沒查到的講清楚，不留白讓人以為壞掉
+function infoLines(it) {
+  const line = (cls, s) => `<p class="info${cls}">${s}</p>`;
+  if (it.info) return line('', `📍 ${esc(it.info)}`);
+  if (!it.addr && !it.hours) return line(' unk', '📍 地址、營業時間未確認');
+  return line(it.addr ? '' : ' unk', `📍 ${esc(it.addr || '地址未確認')}`) + line(it.hours ? '' : ' unk', `🕘 ${esc(it.hours || '營業時間未確認')}`);
+}
+
 function card(it) {
   const ph = it.photo
     ? `<div class="ph"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${esc(it.photo)}" alt="${esc(it.name)} 照片" onerror="this.closest('.ph').classList.add('none');this.closest('.ph').innerHTML='🍽️'"><a class="src" href="${esc(it.photo_src)}" target="_blank" rel="noopener">照片：${esc(host(it.photo_src))}</a></div>`
@@ -144,7 +153,7 @@ function card(it) {
   return `<article class="card${st.id === it.id ? ' hl' : ''}" id="r-${esc(it.id)}">${ph}<div class="body">
 <h2 class="name">${esc(it.name)}${badge(it.michelin)}</h2>
 <div class="meta"><span>${esc(it.country)}・${esc(it.city)}</span><span>${esc(it.cat)}</span>${it.price ? `<span>💰 ${esc(it.price)}</span>` : ''}${d}</div>
-${it.desc ? `<p class="desc">${esc(it.desc)}</p>` : ''}${it.info ? `<p class="info">🕘 ${esc(it.info)}</p>` : ''}<p class="info days${it.days ? '' : ' unk'}">🗓️ ${esc(daysLabel(it))}</p>${how ? `<p class="info">📅 訂位：${esc(how)}</p>` : ''}
+${it.desc ? `<p class="desc">${esc(it.desc)}</p>` : ''}${infoLines(it)}<p class="info days${it.days ? '' : ' unk'}">🗓️ ${esc(daysLabel(it))}</p>${how ? `<p class="info">📅 訂位：${esc(how)}</p>` : ''}
 <div class="acts"><a class="map" href="${esc(it.maps)}" target="_blank" rel="noopener">🗺️ Google 地圖</a>${book}${tel}${link}${mlink}<button type="button" data-share="${esc(it.id)}">↗ 分享</button></div>
 </div></article>`;
 }
@@ -227,7 +236,7 @@ async function main() {
   readUrl();
   const d = await (await fetch('data.json', { cache: 'no-cache' })).json();
   DATA_UPDATED = d.updated || '';
-  ALL = d.items.map((it, i) => ({ ...it, _i: i, _s: norm([it.name, it.city, it.country, it.cat, it.desc, it.info, it.michelin].join(' ')) }));
+  ALL = d.items.map((it, i) => ({ ...it, _i: i, _s: norm([it.name, it.city, it.country, it.cat, it.desc, it.info, it.addr, it.michelin].join(' ')) }));
   { const g = ALL.filter(it => it.ll).length; $("#near").title = `依離你多近排序（${ALL.length} 間中有 ${g} 間有位置，其餘排在最後）`; $("#near").setAttribute("aria-label", $("#near").title); }
   const nc = new Set(ALL.map(it => it.country)).size;
   $('#sub').textContent = `${ALL.length} 間餐廳・${nc} 個國家地區・米其林 ${ALL.filter(it => it.michelin).length} 間`;
