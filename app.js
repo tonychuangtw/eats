@@ -255,7 +255,7 @@ function csvCell(v) {
 function exportCsv() {
   if (!current.length) return;
   const header = ['名稱', '國家', '城市', '分類', '米其林', '價格', '特色', '地址與營業時間', '營業日', '訂位網址', '電話', 'Google地圖', '緯度', '經度', '新增日期'];
-  const rows = current.map(it => [it.name, it.country, it.city, it.cat, it.michelin || '', it.price || '', it.desc || '', it.info || '', daysLabel(it), it.book_url || '', it.tel || '', it.maps || '', it.ll ? it.ll[0] : '', it.ll ? it.ll[1] : '', it.added || '']);
+  const rows = current.map(it => [it.name, it.country, it.city, it.cat, it.michelin || '', it.price || '', it.desc || '', it.info || [it.addr, it.hours].filter(Boolean).join('；'), daysLabel(it), it.book_url || '', it.tel || '', it.maps || '', it.ll ? it.ll[0] : '', it.ll ? it.ll[1] : '', it.added || '']);
   const csv = '\uFEFF' + [header, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
