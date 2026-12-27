@@ -5,9 +5,16 @@ const STAR_RANK = { '三星': 5, '二星': 4, '一星': 3, '必比登': 2, '入�
 const COUNTRY_ORDER = ['台灣', '日本', '中國', '泰國', '香港', '澳門', '新加坡'];
 const PAGE = 48;
 const $ = s => document.querySelector(s);
-const st = { q: '', c: '', city: '', cat: '', m: '', book: '', new: '', day: '', sort: 'rec', id: '' };
+const st = { q: '', c: '', city: '', cat: '', m: '', book: '', new: '', day: '', sort: 'rec', id: '', ids: [] };
 const isOnline = it => (it.book_how || '').includes('線上訂位');
 let ALL = [], here = null, shown = PAGE, current = [], DATA_UPDATED = '';
+// 12/27 TG1609 #YONB：挑幾間店傳給朋友選。候選存這台裝置；連結 ?ids=a,b,c 只列這幾間、照挑的順序編號
+const PICK_MAX = 8, PICK_KEY = 'eats-picks';
+let picks = [];
+const parseIds = s => [...new Set(String(s || '').toLowerCase().split(/[^0-9a-z]+/).filter(Boolean))].slice(0, PICK_MAX);
+const byId = id => ALL.find(it => it.id === id || (it.aka || []).includes(id));
+const loadPicks = () => { try { return parseIds(localStorage.getItem(PICK_KEY)); } catch { return []; } };
+const savePicks = () => { try { localStorage.setItem(PICK_KEY, picks.join(',')); } catch { /* 無痕模式存不了，這次照用 */ } };
 function isNew(it, days) {
   const n = Number(days || 14);
   if (!it.added || !DATA_UPDATED || !(n > 0)) return false;
@@ -29,13 +36,14 @@ function readUrl() {
   // 網址參數不分大小寫（shared §16）
   const p = new URLSearchParams(location.search);
   const g = k => { for (const [kk, v] of p) if (kk.toLowerCase() === k) return v; return ''; };
-  const nv = g('new'); Object.assign(st, { q: g('q'), c: g('c'), city: g('city'), cat: g('cat'), m: g('m'), book: g('book') === '1' ? '1' : '', new: /^[1-9]\d*$/.test(nv) ? nv : '', day: /^[0-7]$/.test(g('day')) ? g('day') : '', sort: g('sort') || 'rec', id: g('id').toLowerCase() });
+  const nv = g('new'); Object.assign(st, { q: g('q'), c: g('c'), city: g('city'), cat: g('cat'), m: g('m'), book: g('book') === '1' ? '1' : '', new: /^[1-9]\d*$/.test(nv) ? nv : '', day: /^[0-7]$/.test(g('day')) ? g('day') : '', sort: g('sort') || 'rec', id: g('id').toLowerCase(), ids: parseIds(g('ids')) });
 }
 function writeUrl() {
   const p = new URLSearchParams();
   for (const k of ['q', 'c', 'city', 'cat', 'm', 'book', 'new', 'day', 'id']) if (st[k]) p.set(k, st[k]);
   if (st.sort !== 'rec' && st.sort !== 'near') p.set('sort', st.sort);
-  history.replaceState(null, '', location.pathname + (p.toString() ? '?' + p : ''));
+  const qs = st.ids.length ? 'ids=' + st.ids.join(',') : p.toString();
+  history.replaceState(null, '', location.pathname + (qs ? '?' + qs : ''));
 }
 
 function km(a, b) {
@@ -139,7 +147,9 @@ function infoLines(it) {
   return line(it.addr ? '' : ' unk', `📍 ${esc(it.addr || '地址未確認')}`) + line(it.hours ? '' : ' unk', `🕘 ${esc(it.hours || '營業時間未確認')}`);
 }
 
-function card(it) {
+function card(it, i) {
+  const picked = picks.includes(it.id);
+  const pickBtn = st.ids.length ? '' : `<button type="button" class="pick${picked ? ' on' : ''}" data-pick="${esc(it.id)}" aria-pressed="${picked}">${picked ? '✓ 已加候選' : '＋候選'}</button>`;
   const ph = it.photo
     ? `<div class="ph"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${esc(it.photo)}" alt="${esc(it.name)} 照片" onerror="this.closest('.ph').classList.add('none');this.closest('.ph').innerHTML='🍽️'"><a class="src" href="${esc(it.photo_src)}" target="_blank" rel="noopener">照片：${esc(host(it.photo_src))}</a></div>`
     : '';
@@ -151,10 +161,10 @@ function card(it) {
   const link = it.url && it.url !== it.michelin_url && it.url !== it.book_url ? `<a href="${esc(it.url)}" target="_blank" rel="noopener">🔗 ${esc(host(it.url) || '介紹')}</a>` : '';
   const mlink = it.michelin_url ? `<a href="${esc(it.michelin_url)}" target="_blank" rel="noopener">📕 米其林頁</a>` : '';
   return `<article class="card${st.id === it.id ? ' hl' : ''}" id="r-${esc(it.id)}">${ph}<div class="body">
-<h2 class="name">${esc(it.name)}${badge(it.michelin)}</h2>
+<h2 class="name">${st.ids.length ? `<span class="no">${i + 1}</span>` : ''}${esc(it.name)}${badge(it.michelin)}</h2>
 <div class="meta"><span>${esc(it.country)}・${esc(it.city)}</span><span>${esc(it.cat)}</span>${it.price ? `<span>💰 ${esc(it.price)}</span>` : ''}${d}</div>
 ${it.desc ? `<p class="desc">${esc(it.desc)}</p>` : ''}${infoLines(it)}<p class="info days${it.days ? '' : ' unk'}">🗓️ ${esc(daysLabel(it))}</p>${how ? `<p class="info">📅 訂位：${esc(how)}</p>` : ''}
-<div class="acts"><a class="map" href="${esc(it.maps)}" target="_blank" rel="noopener">🗺️ Google 地圖</a>${book}${tel}${link}${mlink}<button type="button" data-share="${esc(it.id)}">↗ 分享</button></div>
+<div class="acts"><a class="map" href="${esc(it.maps)}" target="_blank" rel="noopener">🗺️ Google 地圖</a>${book}${tel}${link}${mlink}<button type="button" data-share="${esc(it.id)}">↗ 分享</button>${pickBtn}</div>
 </div></article>`;
 }
 
@@ -177,13 +187,44 @@ function render(keepPage) {
     if (one) list = [one]; else gone = true;  // 分享連結的店已下架或改名：說清楚，下面列全部
   }
   current = sortList(list);
+  let lost = 0;
+  if (st.ids.length) {
+    const got = [...new Set(st.ids.map(byId).filter(Boolean))];
+    lost = st.ids.length - st.ids.filter(byId).length;
+    if (got.length) current = got; else { st.ids = []; gone = true; }
+  }
+  document.body.classList.toggle('picked', st.ids.length > 0);
+  renderTray();
   const noGeo = st.sort === 'near' && here ? current.filter(it => !it.ll).length : 0;
   const unk = !st.id && st.day && st.day !== '0' ? filtered('day').filter(it => !it.days).length : 0;
-  $('#count').textContent = gone ? `這個分享連結已失效（店可能已下架或改名），以下是全部 ${current.length} 間` : st.id ? '分享給你的這一間' : `共 ${current.length} 間` + (noGeo ? `（其中 ${noGeo} 間沒有座標，排在最後）` : '') + (unk ? `，另有 ${unk} 間營業日未確認沒列出` : '');
-  $('#reset').hidden = !(st.q || st.c || st.city || st.cat || st.m || st.book || st.new || st.day || st.id || st.sort !== 'rec');
+  $('#count').textContent = st.ids.length ? `朋友挑了 ${current.length} 間，選好回他號碼就行` + (lost ? `（另有 ${lost} 間已下架或改名）` : '') : gone ? `這個分享連結已失效（店可能已下架或改名），以下是全部 ${current.length} 間` : st.id ? '分享給你的這一間' : `共 ${current.length} 間` + (noGeo ? `（其中 ${noGeo} 間沒有座標，排在最後）` : '') + (unk ? `，另有 ${unk} 間營業日未確認沒列出` : '');
+  $('#reset').textContent = st.ids.length ? '看全部餐廳' : '清除條件';
+  $('#reset').hidden = !(st.ids.length || st.q || st.c || st.city || st.cat || st.m || st.book || st.new || st.day || st.id || st.sort !== 'rec');
   $('#list').innerHTML = current.length ? current.slice(0, shown).map(card).join('') : '<p class="empty">沒有符合條件的餐廳，換個關鍵字或清除條件試試。</p>';
   $('#more').textContent = current.length > shown ? `還有 ${current.length - shown} 間，往下捲會繼續載入` : '';
   writeUrl();
+}
+
+function renderTray() {
+  if (!$('#tray')) return;  // 剛改版時可能新 app.js 配到快取的舊 index.html
+  const list = picks.map(byId).filter(Boolean), on = list.length > 0 && !st.ids.length;
+  $('#tray').hidden = !on; document.body.classList.toggle('hastray', on);
+  if (!on) return;
+  $('#trayList').innerHTML = list.map(it => `<button type="button" class="chip" data-unpick="${esc(it.id)}" aria-label="拿掉 ${esc(it.name)}">${esc(it.name)} ✕</button>`).join('');
+  $('#traySend').textContent = `傳給朋友（${list.length}）`;
+}
+function togglePick(id) {
+  if (picks.includes(id)) picks = picks.filter(x => x !== id);
+  else if (picks.length >= PICK_MAX) { toast(`最多挑 ${PICK_MAX} 間，先拿掉一間`); return; }
+  else picks.push(id);
+  savePicks(); renderTray();
+  const b = document.querySelector(`[data-pick="${CSS.escape(id)}"]`), on = picks.includes(id);  // 只改這顆鈕，不重畫整頁（捲動位置不跳）
+  if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.textContent = on ? '✓ 已加候選' : '＋候選'; }
+}
+async function sendPicks() {
+  const list = picks.map(byId).filter(Boolean);
+  const url = `${location.origin}${location.pathname}?ids=${list.map(it => it.id).join(',')}`;
+  await sendLink(list.length > 1 ? '幫我選一間：' + list.map((it, i) => `${i + 1}. ${it.name}`).join('、') : `${list[0].name}（${list[0].city}）`, url);
 }
 
 function toast(msg) {
@@ -194,7 +235,9 @@ function toast(msg) {
 async function share(id) {
   const it = ALL.find(x => x.id === id);
   const url = `${location.origin}${location.pathname}?id=${id}`;
-  const text = `${it.name}（${it.city}）`;
+  await sendLink(`${it.name}（${it.city}）`, url);
+}
+async function sendLink(text, url) {
   if (navigator.share) { try { await navigator.share({ title: text, text, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(`${text} ${url}`); toast('連結已複製'); } catch { prompt('複製這個連結', url); }
 }
@@ -220,8 +263,11 @@ function bind() {
   $('#cat').addEventListener('change', e => { st.cat = e.target.value; st.id = ''; render(); });
   $('#sort').addEventListener('change', e => { st.sort = e.target.value; if (st.sort === 'near' && !here) locate(); else render(); });
   $('#near').addEventListener('click', locate);
-  $('#reset').addEventListener('click', () => { Object.assign(st, { q: '', c: '', city: '', cat: '', m: '', book: '', new: '', day: '', sort: 'rec', id: '' }); render(); });
-  $('#list').addEventListener('click', e => { const b = e.target.closest('[data-share]'); if (b) share(b.dataset.share); });
+  $('#reset').addEventListener('click', () => { Object.assign(st, { q: '', c: '', city: '', cat: '', m: '', book: '', new: '', day: '', sort: 'rec', id: '', ids: [] }); render(); });
+  $('#trayList')?.addEventListener('click', e => { const b = e.target.closest('[data-unpick]'); if (b) togglePick(b.dataset.unpick); });
+  $('#traySend')?.addEventListener('click', sendPicks);
+  $('#trayClear')?.addEventListener('click', () => { picks = []; savePicks(); render(true); });
+  $('#list').addEventListener('click', e => { const b = e.target.closest('[data-share]'); if (b) share(b.dataset.share); const k = e.target.closest('[data-pick]'); if (k) togglePick(k.dataset.pick); });
   const sc = document.getElementById('scroller');
   const onScroll = () => {
     const el = getComputedStyle(sc).overflowY === 'auto' ? sc : document.documentElement;
@@ -241,6 +287,7 @@ async function main() {
   const nc = new Set(ALL.map(it => it.country)).size;
   $('#sub').textContent = `${ALL.length} 間餐廳・${nc} 個國家地區・米其林 ${ALL.filter(it => it.michelin).length} 間`;
   $('#updated').textContent = `資料更新：${d.updated}`;
+  picks = [...new Set(loadPicks().map(byId).filter(Boolean).map(it => it.id))];
   bind();
   if (st.sort === 'near') st.sort = 'rec';
   render();
