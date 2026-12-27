@@ -57,6 +57,8 @@ h1{margin:0;font-size:1.35rem;white-space:nowrap}
 .static ul.cc{display:flex;flex-wrap:wrap;gap:4px 16px;list-style:none;padding:0}
 .static a{color:#b3261e}
 
+.hint{margin:0;font-size:.85rem;line-height:1.5;color:var(--mute)}
+.hint[hidden]{display:none}
 .chips .lab{flex:none;align-self:center;color:var(--mute);font-size:.85rem}
 .info.unk{color:var(--mute)}
 

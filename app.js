@@ -11,7 +11,7 @@ let ALL = [], here = null, shown = PAGE, current = [], DATA_UPDATED = '';
 // 12/27 TG1609 #YONB：挑幾間店傳給朋友選。候選存這台裝置；連結 ?ids=a,b,c 只列這幾間、照挑的順序編號
 const PICK_MAX = 8, PICK_KEY = 'eats-picks';
 let picks = [];
-const parseIds = s => [...new Set(String(s || '').toLowerCase().split(/[^0-9a-z]+/).filter(Boolean))].slice(0, PICK_MAX);
+const parseIds = s => [...new Set(String(s || '').toLowerCase().split(/[^0-9a-z-]+/).filter(Boolean))].slice(0, PICK_MAX);
 const byId = id => ALL.find(it => it.id === id || (it.aka || []).includes(id));
 const loadPicks = () => { try { return parseIds(localStorage.getItem(PICK_KEY)); } catch { return []; } };
 const savePicks = () => { try { localStorage.setItem(PICK_KEY, picks.join(',')); } catch { /* 無痕模式存不了，這次照用 */ } };
@@ -114,11 +114,14 @@ function daysLabel(it) {
   const main = it.days_unsure ? `確定有開：週${WEEK.filter((_, i) => has(it.days, i)).join('、')}` + (off.length ? `；週${off.join('、')}公休` : '') : !off.length ? '每天有開' : it.days.length <= 2 ? `只開週${WEEK.filter((_, i) => it.days.includes(String(i + 1))).join('、')}` : `週${off.join('、')}公休`;
   return main + (it.days_note ? `｜${it.days_note}` : '');
 }
+// 12/28 夜檢：這裡的有開是平常週，年底年初臨時休的店沒算進去；12/26–1/5 顯示提醒，過了自己消失
+const yearEnd = d => { const n = (d.getMonth() + 1) * 100 + d.getDate(); return n >= 1226 || n <= 105; };
 function renderDays() {
   const base = filtered('day'), t = todayNo();
   const chip = (v, label, n) => `<button class="chip${st.day === v ? ' on' : ''}" data-day="${v}" aria-pressed="${st.day === v}">${label}<small>${n}</small></button>`;
   $('#days').innerHTML = '<span class="lab">有開</span>' + WEEK.map((w, i) => { const v = String(i + 1); return chip(v, `週${w}${v === t ? '（今天）' : ''}`, base.filter(it => (it.days || '').includes(v)).length); }).join('') +
     chip('0', '營業日未確認', base.filter(it => !it.days).length);
+  $('#yearend').hidden = !yearEnd(new Date());
 }
 
 function sortList(list) {
